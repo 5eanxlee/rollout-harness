@@ -1,0 +1,18 @@
+# Smoke test of rl_harness.claude_code:ClaudeCode: the harness copied in from the host, nothing opened at setup (no
+# environment.extra_allowed_hosts), the model's endpoint alone during the agent's run, and a deliberately invalid key, so
+# that the trial ends at the endpoint's refusal and no model is called. Run with smoke/run.sh.
+environment:
+  type: docker
+retry:
+  max_retries: 0
+agents:
+  - import_path: rl_harness.claude_code:ClaudeCode
+    model_name: anthropic/claude-opus-5-5
+    override_setup_timeout_sec: 1200
+    kwargs:
+      version: "2.1.283"
+      disallowed_tools: "WebSearch,WebFetch"
+    extra_allowed_hosts:
+      - api.anthropic.com
+    env:
+      ANTHROPIC_API_KEY: "sk-ant-api03-smoke-deliberately-invalid-0000"

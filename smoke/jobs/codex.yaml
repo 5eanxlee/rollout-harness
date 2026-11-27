@@ -1,0 +1,17 @@
+# Smoke test of rl_harness.codex:Codex: the harness copied in from the host, nothing opened at setup (no
+# environment.extra_allowed_hosts), the model's endpoint alone during the agent's run, and a deliberately invalid key, so
+# that the trial ends at the endpoint's refusal and no model is called. Run with smoke/run.sh.
+environment:
+  type: docker
+retry:
+  max_retries: 0
+agents:
+  - import_path: rl_harness.codex:Codex
+    model_name: openai/gpt-5.5
+    override_setup_timeout_sec: 1200
+    kwargs:
+      version: "0.172.0"
+    extra_allowed_hosts:
+      - api.openai.com
+    env:
+      OPENAI_API_KEY: "sk-proj-smoke-deliberately-invalid-0000"

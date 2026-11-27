@@ -1,0 +1,17 @@
+# Smoke test of rl_harness.antigravity:AntigravityCli: the harness copied in from the host, nothing opened at setup (no
+# environment.extra_allowed_hosts), the model's endpoint alone during the agent's run, and a deliberately invalid key, so
+# that the trial ends at the endpoint's refusal and no model is called. Run with smoke/run.sh.
+environment:
+  type: docker
+retry:
+  max_retries: 0
+agents:
+  - import_path: rl_harness.antigravity:AntigravityCli
+    model_name: gemini-3.8-flash-medium
+    override_setup_timeout_sec: 1200
+    kwargs:
+      version: "1.5.18"
+    extra_allowed_hosts:
+      - generativelanguage.googleapis.com
+    env:
+      GEMINI_API_KEY: "AIzaSy-smoke-deliberately-invalid-0000"
