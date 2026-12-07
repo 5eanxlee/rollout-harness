@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from rl_harness._releases import Platform
+from rollout_harness._releases import Platform
 
 # The container's machine and C library, tested as the harnesses' own installers test them. Harbor runs a command with
 # `sh -c`, so this is POSIX sh. An image without bash fails here, since every harness runs its commands in bash.
@@ -35,7 +35,7 @@ async def upload(agent, environment, binary: Path, name: str) -> str:
     Harbor's upload_file lands a file as root and keeps the host's mode, so it is opened to the agent's user here, as
     Harbor's own antigravity-cli agent does with its binary_path.
     """
-    staged = f"/tmp/.rl-harness-{name}"
+    staged = f"/tmp/.rollout-harness-{name}"
     await environment.upload_file(binary, staged)
     await agent.exec_as_root(environment, command=f"chmod 0755 {staged}")
     return staged

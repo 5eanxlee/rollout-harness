@@ -8,7 +8,7 @@ Code's build once per version and platform, checks it against the release's mani
 laid out as Anthropic's native installer lays it out. Harbor's own agent does all the rest, from the command it runs to
 the trajectory it records, and the agent keeps its name, claude-code.
 
-    import_path: rl_harness.claude_code:ClaudeCode      (the folder that holds rl_harness on PYTHONPATH)
+    import_path: rollout_harness.claude_code:ClaudeCode      (the folder that holds rollout_harness on PYTHONPATH)
     kwargs: {version: "2.1.283"}                         a fixed version is required
 """
 
@@ -19,8 +19,8 @@ import shlex
 
 from harbor.agents.installed.claude_code import ClaudeCode as HarborClaudeCode
 
-from rl_harness._container import platform, upload
-from rl_harness._releases import cached, claude_platform, fetch_claude
+from rollout_harness._container import platform, upload
+from rollout_harness._releases import cached, claude_platform, fetch_claude
 
 
 class ClaudeCode(HarborClaudeCode):

@@ -1,4 +1,4 @@
-# rl-harness
+# rollout-harness
 
 The agents our own Harbor runs use, so that a task holds nothing of any harness: its image has none, and its network
 stays closed at setup. Every dataset installs the same copy, as it installs the [RL task handbook](../rl-handbook).
@@ -25,9 +25,9 @@ the model's endpoint alone, during the agent's run. Harbor does the same for the
 
 | Harness | `import_path` | Its build, fetched on the host | Checked by | Model endpoint |
 |---|---|---|---|---|
-| Claude Code | `rl_harness.claude_code:ClaudeCode` | `downloads.claude.ai/claude-code-releases/<version>/<platform>/claude`, laid out as the native installer lays it out | the release manifest's SHA-256 | `api.anthropic.com` |
-| Codex | `rl_harness.codex:Codex` | npm's platform package `@openai/codex@<version>-linux-<arch>`, whose `vendor/<triple>/` folder, the native binary with its helpers, is unpacked to `/usr/local/lib/codex` and linked from `/usr/local/bin/codex` | the registry's SHA-512 | `api.openai.com` |
-| Antigravity CLI | `rl_harness.antigravity:AntigravityCli` | Google's release service, copied to `~/.local/bin/agy` as Harbor's `binary_path` branch copies it, without that branch's `apt-get install ca-certificates` | the release manifest's SHA-512 | `generativelanguage.googleapis.com` |
+| Claude Code | `rollout_harness.claude_code:ClaudeCode` | `downloads.claude.ai/claude-code-releases/<version>/<platform>/claude`, laid out as the native installer lays it out | the release manifest's SHA-256 | `api.anthropic.com` |
+| Codex | `rollout_harness.codex:Codex` | npm's platform package `@openai/codex@<version>-linux-<arch>`, whose `vendor/<triple>/` folder, the native binary with its helpers, is unpacked to `/usr/local/lib/codex` and linked from `/usr/local/bin/codex` | the registry's SHA-512 | `api.openai.com` |
+| Antigravity CLI | `rollout_harness.antigravity:AntigravityCli` | Google's release service, copied to `~/.local/bin/agy` as Harbor's `binary_path` branch copies it, without that branch's `apt-get install ca-certificates` | the release manifest's SHA-512 | `generativelanguage.googleapis.com` |
 
 Each requires a fixed version (`kwargs: version`) and keeps the name of Harbor's agent, so a trial's records read as
 any other's. The Antigravity CLI's model is named as `agy models` lists it, such as `gemini-3.8-flash-medium`, since Harbor passes the name to it unchanged. Google's release service offers only the Antigravity CLI's latest build, so a pinned version must be the
@@ -41,10 +41,10 @@ All three are among the handbook's universal utilities.
 Install it, or upgrade it, from this folder:
 
 ```bash
-~/RL-envs/rl-harness/install.sh <dataset root>
+~/RL-envs/rollout-harness/install.sh <dataset root>
 ```
 
-This copies `rl_harness/` into the dataset's `internal/harness/`, with a README that records the version and the commit.
+This copies `rollout_harness/` into the dataset's `internal/harness/`, with a README that records the version and the commit.
 The copy is never edited; it is replaced by installing again.
 
 The dataset's job configurations name its agents, and add no host to the sandbox's network at setup:
@@ -53,7 +53,7 @@ The dataset's job configurations name its agents, and add no host to the sandbox
 environment:
   type: docker                # no extra_allowed_hosts: nothing is fetched inside the container
 agents:
-  - import_path: rl_harness.claude_code:ClaudeCode
+  - import_path: rollout_harness.claude_code:ClaudeCode
     model_name: anthropic/claude-opus-5-5
     kwargs:
       version: "2.1.283"
@@ -74,7 +74,7 @@ agents rather than Harbor's, so that the harness still arrives from the host.
 
 ## The Host's Cache
 
-Builds are kept in `$RL_HARNESS_CACHE`, by default `~/.cache/rl-harness/<harness>/<version>/<platform>/`, under a lock
+Builds are kept in `$ROLLOUT_HARNESS_CACHE`, by default `~/.cache/rollout-harness/<harness>/<version>/<platform>/`, under a lock
 so that trials starting together fetch a build once. Delete a folder to fetch its build again.
 
 ## Harbor's Version

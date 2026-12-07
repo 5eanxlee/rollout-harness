@@ -9,7 +9,7 @@ checks it, and the container unpacks the folder whole into /usr/local/lib/codex,
 where Harbor's own install links it, so Harbor's run finds it unchanged. Codex's Linux builds are linked statically
 against musl, so one serves glibc and musl images alike, and it searches with the image's ripgrep.
 
-    import_path: rl_harness.codex:Codex
+    import_path: rollout_harness.codex:Codex
     kwargs: {version: "0.172.0"}                         a fixed version is required
 """
 
@@ -19,8 +19,8 @@ import asyncio
 
 from harbor.agents.installed.codex import Codex as HarborCodex
 
-from rl_harness._container import platform, upload
-from rl_harness._releases import cached, codex_platform, codex_triple, fetch_codex
+from rollout_harness._container import platform, upload
+from rollout_harness._releases import cached, codex_platform, codex_triple, fetch_codex
 
 HOME = "/usr/local/lib/codex"
 

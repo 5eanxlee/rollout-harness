@@ -1,4 +1,4 @@
-"""Offline tests of rl_harness._releases: platform names, digests, the cache and the binaries' extraction."""
+"""Offline tests of rollout_harness._releases: platform names, digests, the cache and the binaries' extraction."""
 
 import base64
 import hashlib
@@ -9,7 +9,7 @@ import tarfile
 
 import pytest
 
-from rl_harness import _releases as r
+from rollout_harness import _releases as r
 
 
 def tarball(files: dict[str, bytes]) -> bytes:
@@ -53,7 +53,7 @@ def test_check_takes_hex_and_npm_integrity():
 
 
 def test_the_cache_fetches_a_build_once(tmp_path, monkeypatch):
-    monkeypatch.setenv("RL_HARNESS_CACHE", str(tmp_path))
+    monkeypatch.setenv("ROLLOUT_HARNESS_CACHE", str(tmp_path))
     calls = []
 
     def fetch():
@@ -68,7 +68,7 @@ def test_the_cache_fetches_a_build_once(tmp_path, monkeypatch):
 
 
 def test_a_failed_fetch_leaves_nothing_cached(tmp_path, monkeypatch):
-    monkeypatch.setenv("RL_HARNESS_CACHE", str(tmp_path))
+    monkeypatch.setenv("ROLLOUT_HARNESS_CACHE", str(tmp_path))
 
     def fetch():
         raise RuntimeError("checksum")

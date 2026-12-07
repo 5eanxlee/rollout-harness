@@ -1,7 +1,7 @@
 schema_version = "1.4"
 
 [task]
-name = "rl-harness/smoke-probe-alpine-user"
+name = "rollout-harness/smoke-probe-alpine-user"
 version = "1.0.0"
 
 [agent]

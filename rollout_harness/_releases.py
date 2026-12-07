@@ -61,11 +61,11 @@ def antigravity_platform(where: Platform) -> str:
 
 
 def cache_root() -> Path:
-    return Path(os.environ.get("RL_HARNESS_CACHE") or Path.home() / ".cache" / "rl-harness")
+    return Path(os.environ.get("ROLLOUT_HARNESS_CACHE") or Path.home() / ".cache" / "rollout-harness")
 
 
 def get(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": "rl-harness"})
+    request = urllib.request.Request(url, headers={"User-Agent": "rollout-harness"})
     with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_S) as response:
         return response.read()
 

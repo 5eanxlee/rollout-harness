@@ -11,7 +11,7 @@ The service offers only its latest build, so a pinned version must be the latest
 host that already holds it keeps serving it from its cache. The model is named as `agy models` lists it, with no
 provider before it, such as gemini-3.8-flash-medium.
 
-    import_path: rl_harness.antigravity:AntigravityCli
+    import_path: rollout_harness.antigravity:AntigravityCli
     kwargs: {version: "1.5.18"}                          a fixed version is required
 """
 
@@ -21,8 +21,8 @@ import asyncio
 
 from harbor.agents.installed.antigravity_cli import AntigravityCli as HarborAntigravityCli
 
-from rl_harness._container import platform, upload
-from rl_harness._releases import antigravity_platform, cached, fetch_antigravity
+from rollout_harness._container import platform, upload
+from rollout_harness._releases import antigravity_platform, cached, fetch_antigravity
 
 
 class AntigravityCli(HarborAntigravityCli):
