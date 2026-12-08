@@ -5,7 +5,8 @@
 #
 #   install.sh                  this checkout's version, from its GitHub release
 #   install.sh 0.2.0            a released version
-#   install.sh <wheel or dir>   a wheel file or URL, or a source folder (for development)
+#   install.sh <wheel or dir>   a wheel file or URL, or a source folder (for development); a wheel file is kept
+#                               in ~/.local/share/rollout-harness/wheels
 #
 # HARBOR_VERSION chooses Harbor's version; by default the one installed, or 0.25.0 where Harbor is not a uv tool.
 set -euo pipefail
@@ -16,8 +17,13 @@ given="${1:-$own}"
 
 if [[ "$given" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   requirement="rollout-harness @ $repo/releases/download/v$given/rollout_harness-$given-py3-none-any.whl"
-elif [[ -e "$given" ]]; then
-  requirement="rollout-harness @ file://$(cd "$(dirname "$given")" && pwd)/$(basename "$given")"
+elif [[ -f "$given" ]]; then
+  # a wheel file is kept where later reinstalls of Harbor, which reinstall every package, can still find it
+  wheels="${XDG_DATA_HOME:-$HOME/.local/share}/rollout-harness/wheels"
+  mkdir -p "$wheels" && cp -f "$given" "$wheels/"
+  requirement="rollout-harness @ file://$wheels/$(basename "$given")"
+elif [[ -d "$given" ]]; then
+  requirement="rollout-harness @ file://$(cd "$given" && pwd)"
 else
   requirement="rollout-harness @ $given"
 fi
@@ -55,7 +61,8 @@ print("\n".join(out))
 PY
 keep=()
 if [[ -f "$receipt" ]]; then
-  while IFS= read -r arg; do [[ -n "$arg" ]] && keep+=("$arg"); done < <(python3 -c "$KEEP" "$receipt")
+  py="$("$UV" tool dir)/harbor/bin/python"; [[ -x "$py" ]] || py=python3   # tomllib needs Python 3.11
+  while IFS= read -r arg; do [[ -n "$arg" ]] && keep+=("$arg"); done < <("$py" -c "$KEEP" "$receipt")
 fi
 
 echo "installing Harbor $harbor with $requirement${keep[*]:+, keeping ${keep[*]}}"
