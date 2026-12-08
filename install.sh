@@ -1,40 +1,65 @@
 #!/usr/bin/env bash
-# Install rollout-harness into a dataset, or upgrade it: <dataset>/internal/harness/ receives rollout_harness/ unaltered, and its
-# README records the release and the commit. The copy is never edited; it is replaced by installing again.
+# Install rollout-harness into Harbor's own uv tool environment, so that job configurations' import_path agents load
+# with no PYTHONPATH, and put the rollout-harness command on PATH. Every other package installed with Harbor, such as
+# the rollout monitor's collector, is kept, with its commands.
 #
-#   install.sh <dataset root>
+#   install.sh                  this checkout's version, from its GitHub release
+#   install.sh 0.2.0            a released version
+#   install.sh <wheel or dir>   a wheel file or URL, or a source folder (for development)
+#
+# HARBOR_VERSION chooses Harbor's version; by default the one installed, or 0.25.0 where Harbor is not a uv tool.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="${1:?usage: install.sh <dataset root>}"
-[[ -d "$root" ]] || { echo "no folder $root" >&2; exit 2; }
-root="$(cd "$root" && pwd)"
-version="$(tr -d '[:space:]' < "$here/VERSION")"
-commit="$(git -C "$here" rev-parse HEAD 2>/dev/null)" || { echo "rollout-harness has no commit to install" >&2; exit 1; }
-if [[ -n "$(git -C "$here" status --porcelain -- rollout_harness VERSION)" ]]; then
-  echo "rollout_harness/ or VERSION has uncommitted changes: commit them first, so that the copy is a release" >&2
-  exit 1
+repo="https://github.com/5eanxlee/rollout-harness"
+own="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$here/rollout_harness/__init__.py")"
+given="${1:-$own}"
+
+if [[ "$given" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  requirement="rollout-harness @ $repo/releases/download/v$given/rollout_harness-$given-py3-none-any.whl"
+elif [[ -e "$given" ]]; then
+  requirement="rollout-harness @ file://$(cd "$(dirname "$given")" && pwd)/$(basename "$given")"
+else
+  requirement="rollout-harness @ $given"
 fi
-target="$root/internal/harness"
-mkdir -p "$target"
-rm -rf "$target/rollout_harness"
-git -C "$here" archive "$commit" rollout_harness | tar -x -C "$target"
-cat > "$target/README.md" <<EOF
-# Harness
 
-The agents our own Harbor runs use, so that the tasks hold nothing of any harness. This folder is an installed copy of
-rollout-harness $version, commit $commit, whose source is \`~/RL-envs/rollout-harness\` (its README describes every agent). It is
-never edited here, and is replaced by installing again:
+UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
+[[ -x "$UV" ]] || { echo "uv is not installed (https://docs.astral.sh/uv/)" >&2; exit 1; }
+receipt="$("$UV" tool dir)/harbor/uv-receipt.toml"
+installed="$("$UV" tool list 2>/dev/null | awk '$1 == "harbor" { sub(/^v/, "", $2); print $2 }')"
+harbor="${HARBOR_VERSION:-${installed:-0.25.0}}"
 
-\`\`\`bash
-~/RL-envs/rollout-harness/install.sh <this dataset's root>
-\`\`\`
+# The packages installed with Harbor, and the ones whose commands it exposes, other than Harbor and this one.
+read -r -d '' KEEP <<'PY' || true
+import sys, tomllib
+tool = tomllib.load(open(sys.argv[1], "rb")).get("tool", {})
+skip = {"harbor", "rollout-harness"}
+specs = {}
+for r in tool.get("requirements", []):
+    name = r.get("name")
+    if not name or name in skip:
+        continue
+    if r.get("url"):
+        spec = f"{name} @ {r['url']}"
+    elif r.get("git"):
+        spec = f"{name} @ git+{r['git']}"
+    elif r.get("directory") or r.get("path"):
+        spec = f"{name} @ file://{r.get('directory') or r.get('path')}"
+    else:
+        spec = name + (r.get("specifier") or "")
+    if name not in specs or specs[name] == name:  # a bare name, as --with-executables-from records, never replaces a source
+        specs[name] = spec
+out = [a for spec in specs.values() for a in ("--with", spec)]
+for name in sorted({e.get("from") for e in tool.get("entrypoints", [])} - skip - {None}):
+    out += ["--with-executables-from", name]
+print("\n".join(out))
+PY
+keep=()
+if [[ -f "$receipt" ]]; then
+  while IFS= read -r arg; do [[ -n "$arg" ]] && keep+=("$arg"); done < <(python3 -c "$KEEP" "$receipt")
+fi
 
-The dataset's job configurations name its agents, such as \`import_path: rollout_harness.claude_code:ClaudeCode\` with a
-fixed \`version\`, and add no host to the sandbox's network at setup, since each harness is copied into the container
-from the host. Every run puts this folder on \`PYTHONPATH\`:
-
-\`\`\`bash
-PYTHONPATH=internal/harness harbor run -c <job configuration>.yaml -p tasks/<task>
-\`\`\`
-EOF
-echo "installed rollout-harness $version ($commit) in $target"
+echo "installing Harbor $harbor with $requirement${keep[*]:+, keeping ${keep[*]}}"
+"$UV" tool install "harbor==$harbor" ${keep[@]+"${keep[@]}"} --with "$requirement" --with-executables-from rollout-harness \
+  --force --reinstall-package rollout-harness --refresh-package rollout-harness
+command -v rollout-harness >/dev/null || export PATH="$HOME/.local/bin:$PATH"
+rollout-harness check

@@ -6,7 +6,7 @@
 # harness's version reported and no package manager run at setup.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export PYTHONPATH="$(dirname "$here")${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$(dirname "$here")${PYTHONPATH:+:$PYTHONPATH}"   # this checkout, ahead of any installed release
 out="${1:?usage: smoke/run.sh <out-dir> <harness>... [-- <task>...]}"; shift
 harnesses=(); while [[ $# -gt 0 && "$1" != "--" ]]; do harnesses+=("$1"); shift; done
 [[ "${1:-}" == "--" ]] && shift

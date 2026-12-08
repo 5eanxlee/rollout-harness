@@ -4,4 +4,5 @@ Each agent is Harbor's own, with one step replaced: the harness is copied into t
 setup, never fetched inside it. Built for Harbor 0.25.0, whose agents' install helpers it calls.
 """
 
+__version__ = "0.2.0"
 HARBOR = "0.25.0"
