@@ -6,8 +6,9 @@ stays closed at setup. Every dataset installs the same copy, as it installs the 
 ## Why
 
 A task is what a buyer receives, and a buyer runs their own model and harness, often from the host. So nothing of the
-harness we use belongs in a task: the handbook's `standards/rollout-infrastructure.md` (Policy by Phase, Parity with
-Real Use, The Task Image) keeps it out of the image and out of the task's network.
+harness we use belongs in a task: the handbook's `standards/rollout-infrastructure.md` (Parity with Real Use) and
+`standards/environments.md` (Policy by Phase, The Harness Is Not in the Image) keep it out of the image and out of the
+task's network.
 
 Harbor's own integrations install a harness inside the task's container at setup, from the network, and some install
 more than the harness. Harbor 0.25.0's `claude-code` and `codex` agents install Node.js and npm through the image's
