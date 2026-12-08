@@ -210,10 +210,15 @@ def check_tasks(tasks: list[Path], require_version: bool) -> None:
         say(f"{task.name}: {name}")
         if require_version and not VERSIONED.search(name):
             raise Refusal(f"{task.name}: its task.toml names it {name!r}, with no version (<org>/<task-id>-v<n>)")
+        text = (task / "task.toml").read_text()
         missing: set[str] = set()
-        expand((task / "task.toml").read_text(), missing=missing)
+        expand(text, missing=missing)
         if missing:
             say(f"warning: {task.name}: task.toml names unset variables, {', '.join(sorted(missing))}")
+        # ${VAR:-}, as a verifier's judge key is read: optional to Harbor, but a run without it is usually invalid
+        empty = sorted({m.group(1) for m in VAR.finditer(text) if m.group(2) == "" and m.group(1) not in os.environ})
+        if empty:
+            say(f"warning: {task.name}: task.toml reads {', '.join(empty)} from the environment, unset here, so empty")
 
 
 def build_job(cfg: dict, args: argparse.Namespace, tasks: list[Path], name: str, jobs_dir: Path) -> dict:

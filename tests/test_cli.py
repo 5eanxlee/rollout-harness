@@ -91,6 +91,15 @@ def test_run_leaves_unset_options_to_the_configuration(clean_env, dataset, monke
     assert (dataset / "argv.txt").read_text().endswith("-k 2")
 
 
+def test_run_warns_of_an_empty_judge_key(clean_env, dataset, monkeypatch, capsys):
+    monkeypatch.delenv("JUDGE_KEY", raising=False)
+    code, _ = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "tasks/demo")
+    assert code == 0 and "reads JUDGE_KEY from the environment, unset here" in capsys.readouterr().err
+    monkeypatch.setenv("JUDGE_KEY", "set")
+    code, _ = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "tasks/demo")
+    assert code == 0 and "JUDGE_KEY" not in capsys.readouterr().err
+
+
 def test_run_refuses_unset_secrets(clean_env, dataset, monkeypatch):
     code, job = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "--no-env-file", "tasks/demo")
     assert code == 2 and job is None
