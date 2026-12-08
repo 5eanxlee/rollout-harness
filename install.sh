@@ -12,8 +12,9 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="https://github.com/5eanxlee/rollout-harness"
-own="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$here/rollout_harness/__init__.py")"
+own="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$here/rollout_harness/__init__.py" 2>/dev/null || true)"
 given="${1:-$own}"
+[[ -n "$given" ]] || { echo "usage: install.sh <version | wheel | folder | URL>" >&2; exit 2; }
 
 if [[ "$given" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   requirement="rollout-harness @ $repo/releases/download/v$given/rollout_harness-$given-py3-none-any.whl"
