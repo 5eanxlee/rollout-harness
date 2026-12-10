@@ -5,13 +5,14 @@ build-backend = "hatchling.build"
 [project]
 name = "rollout-harness"
 dynamic = ["version"]
-description = "Harbor agents that copy their harness into the task's container from the host, and a command that runs Harbor jobs with them."
+description = "Run, follow, report on and regrade Harbor rollouts for a dataset, with agents that copy their harness into the task's container from the host."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["harbor>=0.25.0,<0.26", "PyYAML>=6"]
 
 [project.scripts]
 rollout-harness = "rollout_harness.cli:main"
+rollouts = "rollout_harness.cli:main"
 
 [project.urls]
 Source = "https://github.com/5eanxlee/rollout-harness"
@@ -23,4 +24,4 @@ path = "rollout_harness/__init__.py"
 packages = ["rollout_harness"]
 
 [tool.hatch.build.targets.sdist]
-include = ["rollout_harness", "tests", "README.md", "install.sh"]
+include = ["rollout_harness", "tests", "docs", "examples", "README.md", "CHANGELOG.md", "install.sh"]

@@ -22,7 +22,7 @@ echo "$(uname -m) $libc"
 async def platform(environment) -> Platform:
     result = await environment.exec(command=PROBE)
     if result.return_code == 3:
-        raise RuntimeError("the image has no bash, which every harness runs its commands in (handbook: The Task Image)")
+        raise RuntimeError("the image has no bash, which every harness runs its commands in")
     if result.return_code != 0:
         raise RuntimeError(f"could not tell the container's platform: {(result.stderr or result.stdout or '').strip()}")
     machine, libc = (result.stdout or "").strip().splitlines()[-1].split()

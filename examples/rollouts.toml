@@ -1,0 +1,146 @@
+# A dataset file: rollouts.toml at the root of a dataset's repository.
+# Every setting is optional unless its comment says otherwise. docs/reference.md lists them all, and
+# rollouts-isolated.toml beside this file shows the settings for runs that hide task names and keep keys out of the
+# sandbox.
+
+# The releases this dataset's runs use. `run` and `check` refuse a machine whose releases differ.
+[pins]
+harbor = "0.25.0"
+tool = "0.3.0"              # rollout-harness
+claude-code = "2.1.329"     # needed by every profile whose harness is claude-code
+codex = "0.175.0"           # needed by every profile whose harness is codex
+antigravity = "1.5.18"      # needed by every profile whose harness is antigravity
+
+[dataset]
+name = "Example-Tasks"                   # default: the folder's name
+tasks = ["tasks", "released"]            # where task identifiers are looked up, in this order
+jobs-dir = "~/runs/jobs"                 # where jobs are kept
+secrets = ".env.local"                   # loaded by name; never printed
+exceptions = "records/{task}/config.yaml"   # a task's own job configuration, kept beside the tasks, not in them
+
+[defaults]
+k = 4                     # attempts of each task; leave it out to make --k required
+concurrent = "k"          # trials at once: a number, or "k" for as many as k
+setup-timeout = 1200      # seconds for each agent's setup
+kind = "calib"            # starts each job's default name: calib, qa or run
+require-task-version = ["tasks"]   # tasks in these folders must be named <org>/<task>-v<n>
+snapshot = true           # run a copy of the tasks kept beside the job, for regrading
+monitor = true            # true, false or "required" (needs the [monitor] table below)
+live = false              # --live by default
+live-profiles = ["qwen"]  # the profiles that may run with --live
+live-max-k = 7            # the largest k allowed with --live
+locked = ["setup-timeout"]   # flags refused on the command line
+
+# Anything else Harbor's job file takes, copied into every job file as it is.
+[job.environment]
+type = "docker"
+[job.environment.kwargs]
+sandbox_timeout_secs = 28800
+[job.retry]
+max_retries = 0
+
+# One table for each model the dataset runs. --model picks one by its name or its model.
+[profiles.opus]
+model = "anthropic/claude-opus-5-5"
+effort = "max"
+disallowed-tools = ["WebSearch", "WebFetch"]
+env = { CLAUDE_CODE_SUBAGENT_MODEL = "{model_id}", CLAUDE_CODE_EFFORT_LEVEL = "{effort}" }
+
+[profiles.qwen]
+model = "qwen3.8-max-0902"
+effort = "max"
+endpoint = "dashscope"    # ANTHROPIC_BASE_URL from DASHSCOPE_ANTHROPIC_BASE_URL, the key from DASHSCOPE_API_KEY
+disallowed-tools = ["WebSearch", "WebFetch"]
+env = { CLAUDE_CODE_MAX_OUTPUT_TOKENS = "128000" }
+
+[profiles.opus-bedrock]
+model = "claude-opus-5-5"
+effort = "max"
+endpoint = "bedrock"      # reads AWS_REGION and AWS_BEARER_TOKEN_BEDROCK
+
+[profiles.opus-vertex]
+model = "claude-opus-5-5"
+effort = "max"
+endpoint = "vertex"       # reads CLOUD_ML_REGION and ANTHROPIC_VERTEX_PROJECT_ID
+
+[profiles.opus-foundry]
+model = "claude-opus-5-5"
+effort = "max"
+endpoint = "foundry"      # reads ANTHROPIC_FOUNDRY_RESOURCE and ANTHROPIC_FOUNDRY_API_KEY
+
+[profiles.gpt]
+harness = "codex"
+model = "openai/gpt-6.2-sol"
+effort = "high"
+kwargs = { disable_web_search = true }
+
+[profiles.gpt-azure]
+harness = "codex"
+model = "openai/gpt-6.2-sol"
+effort = "high"
+endpoint = "azure"
+base-url = "https://<resource>.cognitiveservices.azure.com/openai/v1"
+key = "AZURE_OPENAI_API_KEY"
+
+[profiles.gemini]
+harness = "antigravity"
+model = "gemini-3.8-flash-medium"   # as `agy models` lists it
+
+[profiles.local]
+model = "my-model"
+endpoint = "custom"       # any Anthropic-compatible endpoint
+base-url = "${MY_MODEL_BASE_URL}"
+key = "MY_MODEL_API_KEY"
+
+# How `report` reads a round.
+[report]
+tau = 1.0                 # the reward at which a run passes
+leading = "opus"          # the model expected to do better
+baseline = "qwen"         # the model it is compared with
+invalid = ["environment", "verifier"]
+
+[[report.checks]]
+kind = "avg-at-most"      # every task's avg@k for the model is at most the value
+model = "qwen"
+value = 0.6
+[[report.checks]]
+kind = "pass-at-least"    # every task has a passing run of the model
+model = "opus"
+value = 0
+[[report.checks]]
+kind = "share-at-least"   # at least 70% of the tasks have the model's avg@k at or above 0.2
+model = "qwen"
+value = 0.7
+at = 0.2
+[[report.checks]]
+kind = "share-at-most"    # at most 30% of the tasks have the model's avg@k at or below 0.2
+model = "qwen"
+value = 0.3
+at = 0.2
+[[report.checks]]
+kind = "gap-at-least"     # the leading model's mean avg@k exceeds the baseline's by at least the value
+value = 0.2
+[[report.checks]]
+kind = "invalid-at-most"  # each model's invalid-run rate is at most 15%
+value = 0.15
+
+# A rollout monitor whose collector is installed with Harbor. Leave the table out if the dataset uses none.
+# The names here are made up: use your monitor's own.
+[monitor]
+enrol = 'curl -fsSL "$1/install.sh" | bash -s -- --server "$1" ${2:+--name "$2"}'   # $1 the address, $2 the label
+url-variable = "EXAMPLE_MONITOR_URL"        # the monitor's address, in the secrets file
+token-variable = "EXAMPLE_MONITOR_TOKEN"    # its enrolment token, in the secrets file; sent on standard input
+token-via = "variable"                      # the script reads the token from that variable, or "stdin"
+label-variable = "EXAMPLE_MONITOR_LABEL"    # the machine's name on the monitor, if set
+off-variable = "EXAMPLE_MONITOR"            # set to off-value, it keeps a run off the monitor (--no-monitor)
+off-value = "off"
+collector = "example-collector"             # the collector's package in Harbor's environment
+startup-hook = "example_collector.pth"      # a file in Harbor's site-packages that attaches it to every job
+tested-with = "example_collector:HARBOR_RELEASES"   # the Harbor releases it supports
+config = "~/.config/example-collector/config.toml"  # its configuration file
+config-variable = "EXAMPLE_COLLECTOR_CONFIG"        # a variable that names another configuration file
+config-keys = { url = "server", token = "token", label = "name", folders = "watch" }
+folders = ["~/runs/jobs"]                   # the folders it uploads from when its configuration names none
+service = "example-collector"               # the systemd unit that uploads finished trials
+upload-command = "example-collector upload" # how to upload a job from another folder afterwards
+status = "example-collector doctor --quiet" # any other check: it exits 0 when all is well

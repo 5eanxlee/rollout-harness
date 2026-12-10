@@ -1,4 +1,4 @@
-"""Offline tests of the rollout-harness command: the job file it writes, the secrets it loads and what it refuses."""
+"""Offline tests of runs from job configurations alone (-c without --model): the job file, secrets and refusals."""
 
 import os
 import stat
@@ -28,16 +28,14 @@ OPUS = {
 
 
 @pytest.fixture
-def clean_env(monkeypatch):
-    for name in ("DASHSCOPE_ANTHROPIC_BASE_URL", "DASHSCOPE_API_KEY", "ANTHROPIC_API_KEY", "WORKSPACE_URL"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(cli, "check_harbor", lambda: [])
+def clean_env():
+    """The scratch home and clean environment come from conftest's isolated fixture."""
 
 
 @pytest.fixture
-def dataset(tmp_path):
+def configs(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    infra = tmp_path / "internal" / "infra"
+    infra = tmp_path / "configs"
     infra.mkdir(parents=True)
     (infra / "opus.yaml").write_text(yaml.safe_dump({"environment": {"type": "docker"}, "agents": [OPUS], "tasks": []}))
     (infra / "qwen.yaml").write_text(yaml.safe_dump({"environment": {"type": "docker"}, "agents": [QWEN], "tasks": []}))
@@ -63,11 +61,11 @@ def run(dataset, monkeypatch, *argv):
     return code, (yaml.safe_load(seen.read_text()) if seen.exists() else None)
 
 
-def test_run_writes_the_job_for_one_agent(clean_env, dataset, monkeypatch):
+def test_run_writes_the_job_for_one_agent(clean_env, configs, monkeypatch):
     code, job = run(
-        dataset, monkeypatch, "-c", "internal/infra/qwen.yaml", "-c", "internal/infra/opus.yaml", "--agent", "qwen",
-        "--agent-host", "${DASHSCOPE_ANTHROPIC_BASE_URL}", "--k", "4", "--name", "calib", "--jobs-dir", str(dataset / "jobs"),
-        "--live", "--max-turns", "none", "--setup-timeout", "1200", "--env-file", str(dataset / ".env.local"), "tasks/demo",
+        configs, monkeypatch, "-c", "configs/qwen.yaml", "-c", "configs/opus.yaml", "--agent", "qwen",
+        "--agent-host", "${DASHSCOPE_ANTHROPIC_BASE_URL}", "--k", "4", "--name", "calib", "--jobs-dir", str(configs / "jobs"),
+        "--live", "--max-turns", "none", "--setup-timeout", "1200", "--env-file", str(configs / ".env.local"), "tasks/demo",
     )
     assert code == 0
     assert [a["model_name"] for a in job["agents"]] == ["qwen3.8-max-0902"]
@@ -77,43 +75,43 @@ def test_run_writes_the_job_for_one_agent(clean_env, dataset, monkeypatch):
     assert job["agents"][0]["kwargs"]["max_turns"] is None
     assert job["agents"][0]["override_setup_timeout_sec"] == 1200.0
     assert job["n_attempts"] == 4 and job["n_concurrent_trials"] == 4
-    assert job["job_name"] == "calib" and job["jobs_dir"] == str(dataset / "jobs")
-    assert job["tasks"] == [{"path": str(dataset / "tasks" / "demo")}]
+    assert job["job_name"] == "calib" and job["jobs_dir"] == str(configs / "jobs")
+    assert job["tasks"] == [{"path": str(configs / "tasks" / "demo")}]
     assert job["environment"]["kwargs"]["auto_mounting"] is True
-    assert "dummy" not in (dataset / "seen.yaml").read_text()
+    assert "dummy" not in (configs / "seen.yaml").read_text()
 
 
-def test_run_leaves_unset_options_to_the_configuration(clean_env, dataset, monkeypatch):
-    code, job = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "tasks/demo", "--", "-k", "2")
+def test_run_leaves_unset_options_to_the_configuration(clean_env, configs, monkeypatch):
+    code, job = run(configs, monkeypatch, "-c", "configs/opus.yaml", "tasks/demo", "--", "-k", "2")
     assert code == 0
     assert "n_attempts" not in job and "n_concurrent_trials" not in job
     assert "override_setup_timeout_sec" not in job["agents"][0]
-    assert (dataset / "argv.txt").read_text().endswith("-k 2")
+    assert (configs / "argv.txt").read_text().endswith("-k 2")
 
 
-def test_run_warns_of_an_empty_judge_key(clean_env, dataset, monkeypatch, capsys):
+def test_run_warns_of_an_empty_judge_key(clean_env, configs, monkeypatch, capsys):
     monkeypatch.delenv("JUDGE_KEY", raising=False)
-    code, _ = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "tasks/demo")
+    code, _ = run(configs, monkeypatch, "-c", "configs/opus.yaml", "tasks/demo")
     assert code == 0 and "reads JUDGE_KEY from the environment, unset here" in capsys.readouterr().err
     monkeypatch.setenv("JUDGE_KEY", "set")
-    code, _ = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "tasks/demo")
+    code, _ = run(configs, monkeypatch, "-c", "configs/opus.yaml", "tasks/demo")
     assert code == 0 and "JUDGE_KEY" not in capsys.readouterr().err
 
 
-def test_run_refuses_unset_secrets(clean_env, dataset, monkeypatch):
-    code, job = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "--no-env-file", "tasks/demo")
+def test_run_refuses_unset_secrets(clean_env, configs, monkeypatch):
+    code, job = run(configs, monkeypatch, "-c", "configs/opus.yaml", "--no-env-file", "tasks/demo")
     assert code == 2 and job is None
 
 
-def test_run_refuses_unversioned_names_when_asked(clean_env, dataset, monkeypatch):
-    (dataset / "tasks" / "demo" / "task.toml").write_text('[task]\nname = "org/demo"\n')
-    code, job = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "--require-version", "tasks/demo")
+def test_run_refuses_unversioned_names_when_asked(clean_env, configs, monkeypatch):
+    (configs / "tasks" / "demo" / "task.toml").write_text('[task]\nname = "org/demo"\n')
+    code, job = run(configs, monkeypatch, "-c", "configs/opus.yaml", "--require-version", "tasks/demo")
     assert code == 2 and job is None
 
 
-def test_run_refuses_another_harness_version(clean_env, dataset, monkeypatch):
-    code, job = run(dataset, monkeypatch, "-c", "internal/infra/opus.yaml", "--require", "0.0.1", "tasks/demo")
-    assert code == 2 and job is None
+def test_run_refuses_another_harness_version(clean_env, configs, monkeypatch):
+    code, job = run(configs, monkeypatch, "-c", "configs/opus.yaml", "--require", "0.0.1", "tasks/demo")
+    assert code == 3 and job is None  # the machine holds another release: exit 3
 
 
 def test_unknown_agent_is_refused():
@@ -161,3 +159,29 @@ def test_version_command(capsys):
 def test_packaged_version_matches(tmp_path):
     text = (Path(__file__).parents[1] / "rollout_harness" / "__init__.py").read_text()
     assert f'__version__ = "{cli.__version__}"' in text
+
+
+def test_run_keeps_the_job_file_and_a_record(clean_env, configs, monkeypatch):
+    code, job = run(configs, monkeypatch, "-c", "configs/opus.yaml", "--name", "keep", "--jobs-dir",
+                    str(configs / "jobs"), "--no-monitor", "tasks/demo")
+    assert code == 0
+    kept = configs / "jobs" / "keep.job.yaml"
+    assert kept.read_text().startswith("# Harbor job file written by rollout-harness")
+    assert yaml.safe_load(kept.read_text()) == job
+    record = __import__("json").loads((configs / "jobs" / "keep.run.json").read_text())
+    assert record["monitor"] is False and (configs / "jobs" / "keep.exit").read_text().strip() == "0"
+
+
+def test_dry_run_prints_the_job_and_runs_nothing(clean_env, configs, monkeypatch, capsys):
+    code, job = run(configs, monkeypatch, "-c", "configs/qwen.yaml", "--no-env-file", "--dry-run", "tasks/demo")
+    printed = capsys.readouterr().out
+    assert code == 0 and job is None  # Harbor never ran
+    assert yaml.safe_load(printed)["agents"][0]["extra_allowed_hosts"][0] == "dashscope.aliyuncs.com"
+
+
+def test_harbor_failure_exits_4(clean_env, configs, monkeypatch):
+    monkeypatch.setenv("FAKE_EXIT", "1")
+    harbor = configs / "harbor"
+    harbor.write_text(harbor.read_text() + "sys.exit(1)\n")
+    code, _ = run(configs, monkeypatch, "-c", "configs/opus.yaml", "tasks/demo")
+    assert code == 4

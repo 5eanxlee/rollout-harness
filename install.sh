@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install rollout-harness into Harbor's own uv tool environment, so that job configurations' import_path agents load
 # with no PYTHONPATH, and put the rollout-harness command on PATH. Every other package installed with Harbor, such as
-# the rollout monitor's collector, is kept, with its commands.
+# a rollout monitor's collector, is kept, with its commands.
 #
 #   install.sh                  this checkout's version, from its GitHub release
 #   install.sh 0.2.0            a released version

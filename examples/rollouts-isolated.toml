@@ -1,0 +1,84 @@
+# A dataset file for runs that give the agent as little as possible: neutral names, a snapshot of every job, the
+# sandbox's lifetime taken from the tasks, one trial at a time for a task that needs a GPU, and the model's key kept
+# outside the sandbox by a proxy of the dataset's own. The names are made up. docs/reference.md lists every setting.
+
+[pins]
+harbor = "0.25.0"
+tool = "0.3.0"
+claude-code = "2.1.283"   # an older release, kept to match the runs this dataset is compared with
+
+[dataset]
+name = "Isolated-Example"
+family = "Systems"        # recorded with each run; the snapshot keeps the tasks under a folder of this name
+tasks = ["tasks", "released"]
+jobs-dir = "~/runs/jobs"
+secrets = ".env.local"
+exceptions = "records/{task}/config.yaml"
+neutral-words = ['ex-\d{4}', "example[-_ ]?corp"]   # besides the tasks' own names, words no mounted path may hold
+
+[defaults]
+# no k: each round chooses its number of rollouts with --k
+setup-timeout = 1200
+max-turns = "none"
+require-task-version = true   # every task must be named <org>/<task>-v<n>
+snapshot = true
+neutral-names = true          # the job's folder is j<12 hex digits>, and the tasks run as t1, t2, ...
+sandbox-lifetime = "tasks"    # the largest agent plus verifier timeout of the tasks, plus an hour
+gpu-tasks-alone = true        # one trial at a time when a task asks for a GPU
+locked = ["max-turns", "setup-timeout", "effort"]
+
+[job.environment]
+type = "docker"
+[job.environment.kwargs]
+auto_mounting = false
+
+# The proxy holds the key: Harbor's process gets it, the sandbox does not. The agent is a subclass of this package's
+# claude-code agent, kept in the dataset, which points Claude Code at the proxy.
+[profiles.opus]
+model = "anthropic/claude-opus-5-5"
+effort = "max"
+endpoint = "none"         # the profile gives its own hosts and variables
+agent = "proxied.agent:ProxiedClaudeCode"
+pythonpath = ["infra/agents"]
+disallowed-tools = ["WebSearch", "WebFetch"]
+hosts = ["api.anthropic.com"]
+env = { ANTHROPIC_BASE_URL = "http://127.0.0.1:8080" }
+compose = ["infra/proxy/compose.yaml"]   # added as environment.extra_docker_compose
+stage = ["infra/proxy/hosts"]            # copied into the jobs folder before the run
+files = ["infra/proxy/proxy.py"]         # read by the overlay; sent along by --host
+host-env = { PROXY_UPSTREAM = "https://api.anthropic.com", PROXY_API_KEY = "${ANTHROPIC_API_KEY}", PROXY_SCRIPT = "{root}/infra/proxy/proxy.py", PROXY_HOSTS = "{jobs_dir}/hosts" }
+unset-env = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]
+
+[profiles.qwen]
+model = "qwen3.8-max-0902"
+effort = "max"
+endpoint = "none"
+agent = "proxied.agent:ProxiedClaudeCode"
+pythonpath = ["infra/agents"]
+disallowed-tools = ["WebSearch", "WebFetch"]
+hosts = ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "*.maas.aliyuncs.com", "${DASHSCOPE_ANTHROPIC_BASE_URL}"]
+env = { ANTHROPIC_BASE_URL = "http://127.0.0.1:8080", CLAUDE_CODE_MAX_OUTPUT_TOKENS = "128000" }
+compose = ["infra/proxy/compose.yaml"]
+stage = ["infra/proxy/hosts"]
+files = ["infra/proxy/proxy.py"]
+host-env = { PROXY_UPSTREAM = "${DASHSCOPE_ANTHROPIC_BASE_URL}", PROXY_API_KEY = "${DASHSCOPE_API_KEY}", PROXY_SCRIPT = "{root}/infra/proxy/proxy.py", PROXY_HOSTS = "{jobs_dir}/hosts" }
+unset-env = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "DASHSCOPE_API_KEY"]
+
+# A plain profile beside them, with a turn limit and a setup time of its own.
+[profiles.opus-short]
+model = "anthropic/claude-opus-5-5"
+effort = "high"
+max-turns = 40
+setup-timeout = 900
+
+[report]
+tau = 1.0
+leading = "opus"
+baseline = "qwen"
+invalid = ["environment", "compose", "credentials", "verifier", "harbor-error-policy", "provider-refusal",
+           "other-model"]
+
+[[report.checks]]
+kind = "gap-at-least"
+value = 0.2
+name = "opus leads qwen by 0.2"
